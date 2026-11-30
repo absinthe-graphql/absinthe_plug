@@ -80,6 +80,38 @@ defmodule Absinthe.Plug.ContentNegotiationTest do
     end
   end
 
+  describe "negotiate/1 honours q (quality) weights" do
+    test "a higher-q type wins even when listed after a lower-q type" do
+      assert ContentNegotiation.negotiate(
+               "application/json;q=0.9, application/graphql-response+json"
+             ) == {:ok, :graphql_response_json}
+    end
+
+    test "an explicit higher q beats the listed order" do
+      assert ContentNegotiation.negotiate(
+               "application/json;q=1.0, application/graphql-response+json;q=0.5"
+             ) == {:ok, :json}
+    end
+
+    test "equal q preserves the listed order" do
+      assert ContentNegotiation.negotiate(
+               "application/json;q=0.5, application/graphql-response+json;q=0.5"
+             ) == {:ok, :json}
+    end
+
+    test "a q=0 type is not acceptable and is skipped" do
+      assert ContentNegotiation.negotiate(
+               "application/graphql-response+json;q=0, application/json"
+             ) == {:ok, :json}
+    end
+
+    test "every acceptable type at q=0 is :not_acceptable" do
+      assert ContentNegotiation.negotiate(
+               "application/graphql-response+json;q=0, application/json;q=0"
+             ) == :not_acceptable
+    end
+  end
+
   describe "negotiate/1 with nothing acceptable" do
     test "returns :not_acceptable" do
       assert ContentNegotiation.negotiate("text/html") == :not_acceptable

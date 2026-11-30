@@ -5,12 +5,11 @@ defmodule Absinthe.Plug.ContentNegotiation do
   #
   # https://http-spec.graphql.org/
   #
-  # This mirrors the behaviour of the reference implementation's audit suite
-  # (graphql-http, src/handler.ts): entries are evaluated in the order they are
-  # listed and the first match wins. The `q` weight parameter is intentionally
-  # not honoured (the reference implementation ignores it as well), so clients
-  # that want `application/graphql-response+json` must list it ahead of
-  # `application/json`.
+  # Media types are resolved following IETF RFC 9110 content negotiation, as
+  # required by the specification (§5.1): the highest-priority supported media
+  # type wins, where priority is the entry's `q` (quality) weight. A missing `q`
+  # defaults to `1.0`, ties are broken by the order entries are listed, and an
+  # entry with `q=0` is not acceptable.
   #
   # A missing or empty Accept header is treated as `*/*`, which resolves to the
   # legacy `application/json` media type to maximise compatibility with existing
@@ -37,8 +36,11 @@ defmodule Absinthe.Plug.ContentNegotiation do
     accept
     |> String.replace(~r/\s/, "")
     |> String.downcase()
-    |> String.split(",")
-    |> Enum.find_value(:not_acceptable, &match_media_type/1)
+    |> String.split(",", trim: true)
+    |> Enum.map(&{&1, quality(&1)})
+    |> Enum.reject(fn {_entry, q} -> q <= 0.0 end)
+    |> Enum.sort_by(fn {_entry, q} -> q end, :desc)
+    |> Enum.find_value(:not_acceptable, fn {entry, _q} -> match_media_type(entry) end)
   end
 
   # The bare media type string for a negotiated media type. The charset is
@@ -53,6 +55,26 @@ defmodule Absinthe.Plug.ContentNegotiation do
   @spec supported_media_types() :: String.t()
   def supported_media_types do
     "#{@graphql_response_json}; charset=utf-8, #{@json}; charset=utf-8"
+  end
+
+  # The `q` (quality) weight for an Accept entry, per IETF RFC 9110. Defaults to
+  # `1.0` when the parameter is absent or unparseable.
+  @spec quality(String.t()) :: float
+  defp quality(entry) do
+    entry
+    |> String.split(";")
+    |> Enum.find_value(1.0, fn
+      "q=" <> value -> parse_quality(value)
+      _ -> nil
+    end)
+  end
+
+  @spec parse_quality(String.t()) :: float
+  defp parse_quality(value) do
+    case Float.parse(value) do
+      {q, ""} -> q
+      _ -> 1.0
+    end
   end
 
   @spec match_media_type(String.t()) :: {:ok, media_type} | nil
