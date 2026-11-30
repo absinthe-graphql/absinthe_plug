@@ -124,12 +124,12 @@ defmodule Absinthe.Plug do
     type; `application/json`, `application/*`, `*/*`, and a missing `Accept`
     header fall back to `application/json` for compatibility. If nothing
     acceptable is offered the response is `406 Not Acceptable`.
-  - Status codes follow the specification: `200` for a successful result, `294`
-    for partial success (data *and* errors) under `application/graphql-response+json`
-    (and `200` under `application/json`), `400` for an unparseable JSON body or
-    GraphQL document, `422` for a not-well-formed request or a validation
-    failure, `405` for a mutation over `GET`, and `415` for an unsupported
-    request `Content-Type`.
+  - Status codes follow the specification: `200` for a successful result, `400`
+    for an unparseable JSON body, `422` for a not-well-formed request, `405` for
+    a mutation over `GET`, and `415` for an unsupported request `Content-Type`.
+    Under `application/graphql-response+json`, partial success (data *and*
+    errors) is `294`, an unparseable GraphQL document is `400`, and a
+    validation failure is `422`; under `application/json` all three are `200`.
 
   > #### JSON only {: .info}
   >

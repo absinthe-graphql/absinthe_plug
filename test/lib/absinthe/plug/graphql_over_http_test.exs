@@ -89,9 +89,14 @@ defmodule Absinthe.Plug.GraphqlOverHttpTest do
       assert Jason.decode!(conn.resp_body)["data"] == %{"user" => nil}
     end
 
-    test "a validation failure is still 422" do
+    test "a validation failure is 200, not 422" do
       conn = post(@validation_error_query, @json)
-      assert conn.status == 422
+      assert conn.status == 200
+    end
+
+    test "a document parse failure is 200, not 400" do
+      conn = post(@parse_error_query, @json)
+      assert conn.status == 200
     end
   end
 
