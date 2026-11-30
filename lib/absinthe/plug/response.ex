@@ -53,10 +53,10 @@ defmodule Absinthe.Plug.Response do
 
   # Map an outcome and the negotiated response media type to an HTTP status code.
   #
-  # Partial success (data present alongside errors) is the only outcome whose
-  # status depends on the media type: `294` under `application/graphql-response+json`
-  # and `200` under `application/json`, since `294`'s "treat as 200" guarantee
-  # only holds for clients that opted into the `graphql-response+json` media type.
+  # Under `application/json` the specification says to use `200` for every response
+  # to a well-formed request, so partial success, document parse failures, and
+  # validation failures are `200` there. Under `application/graphql-response+json`
+  # they are `294`, `400`, and `422` respectively.
   @spec status(outcome, Absinthe.Plug.ContentNegotiation.media_type()) :: 200..599
   def status(outcome, media_type) do
     case {outcome, media_type} do
@@ -64,9 +64,11 @@ defmodule Absinthe.Plug.Response do
       {:partial, :graphql_response_json} -> 294
       {:partial, :json} -> 200
       {:json_parse_error, _} -> 400
-      {:document_parse_error, _} -> 400
+      {:document_parse_error, :graphql_response_json} -> 400
+      {:document_parse_error, :json} -> 200
       {:not_well_formed, _} -> 422
-      {:validation_error, _} -> 422
+      {:validation_error, :graphql_response_json} -> 422
+      {:validation_error, :json} -> 200
       {:method_not_allowed, _} -> 405
       {:unsupported_media_type, _} -> 415
       {:not_acceptable, _} -> 406

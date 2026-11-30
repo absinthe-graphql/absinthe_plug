@@ -62,12 +62,17 @@ defmodule Absinthe.Plug.ResponseTest do
       assert Response.status(:partial, :json) == 200
     end
 
-    test "request errors map to their spec status regardless of media type" do
+    test "document parse and validation failures are 400/422 under graphql-response+json and 200 under json" do
+      assert Response.status(:document_parse_error, :graphql_response_json) == 400
+      assert Response.status(:validation_error, :graphql_response_json) == 422
+      assert Response.status(:document_parse_error, :json) == 200
+      assert Response.status(:validation_error, :json) == 200
+    end
+
+    test "other request errors map to their spec status regardless of media type" do
       for media_type <- [:graphql_response_json, :json] do
         assert Response.status(:json_parse_error, media_type) == 400
-        assert Response.status(:document_parse_error, media_type) == 400
         assert Response.status(:not_well_formed, media_type) == 422
-        assert Response.status(:validation_error, media_type) == 422
         assert Response.status(:method_not_allowed, media_type) == 405
         assert Response.status(:unsupported_media_type, media_type) == 415
         assert Response.status(:not_acceptable, media_type) == 406
