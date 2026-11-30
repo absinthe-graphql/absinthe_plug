@@ -14,6 +14,15 @@ defmodule Absinthe.PlugTest do
   }
   """
 
+  test "graphql_over_http defaults to false" do
+    assert %{graphql_over_http: false} = Absinthe.Plug.init(schema: TestSchema)
+  end
+
+  test "graphql_over_http can be enabled" do
+    assert %{graphql_over_http: true} =
+             Absinthe.Plug.init(schema: TestSchema, graphql_over_http: true)
+  end
+
   test "returns 400 with invalid variables syntax" do
     opts = Absinthe.Plug.init(schema: TestSchema)
 
@@ -150,10 +159,13 @@ defmodule Absinthe.PlugTest do
     opts = Absinthe.Plug.init(schema: TestSchema)
 
     assert %{status: 405, resp_body: resp_body} =
+             conn =
              conn(:get, "/", query: @mutation)
              |> put_req_header("content-type", "application/x-www-form-urlencoded")
              |> plug_parser
              |> Absinthe.Plug.call(opts)
+
+    assert Plug.Conn.get_resp_header(conn, "allow") == ["GET, POST"]
 
     message = "Can only perform a mutation from a POST request"
     assert %{"errors" => [%{"message" => ^message}]} = resp_body |> Jason.decode!()
@@ -484,6 +496,46 @@ defmodule Absinthe.PlugTest do
     assert length(events) == 2
     assert Enum.member?(events, %{"data" => %{"update" => "FOO"}})
     assert Enum.member?(events, %{"data" => %{"update" => "BAR"}})
+  end
+
+  test "Subscriptions over HTTP are not rejected by GraphQL over HTTP content negotiation" do
+    start_supervised!(%{id: TestPubSub, start: {TestPubSub, :start_link, []}})
+
+    start_supervised!(%{
+      id: Absinthe.Subscription,
+      start: {Absinthe.Subscription, :start_link, [TestPubSub]}
+    })
+
+    query = "subscription {update}"
+
+    opts =
+      Absinthe.Plug.init(schema: TestSchema, pubsub: TestPubSub, graphql_over_http: true)
+
+    request =
+      Task.async(fn ->
+        conn(:post, "/", query: query)
+        |> put_req_header("content-type", "application/json")
+        |> put_req_header("accept", "text/event-stream")
+        |> plug_parser
+        |> Absinthe.Plug.call(opts)
+      end)
+
+    Process.sleep(200)
+    Absinthe.Subscription.publish(TestPubSub, "FOO", update: "*")
+    send(request.pid, :close)
+
+    conn = Task.await(request)
+    {_module, state} = conn.adapter
+
+    assert conn.status == 200
+    assert get_resp_header(conn, "content-type") == ["text/event-stream"]
+
+    events =
+      state.chunks
+      |> String.split()
+      |> Enum.map(&Jason.decode!/1)
+
+    assert Enum.member?(events, %{"data" => %{"update" => "FOO"}})
   end
 
   test "Subscriptions over HTTP with Server Sent Events chunked response (standard)" do
