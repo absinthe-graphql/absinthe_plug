@@ -340,20 +340,28 @@ defmodule Absinthe.Plug do
   def call(conn, %{graphql_over_http: true} = config) do
     config = update_config(conn, config)
 
-    case ContentNegotiation.negotiate(get_req_header(conn, "accept")) do
-      {:ok, media_type} ->
-        if supported_request_content_type?(conn) do
-          {conn, result} = conn |> execute(config)
-          respond(conn, result, media_type, config)
-        else
-          status = Response.status(:unsupported_media_type, media_type)
-          encode_spec(conn, status, error_result("Unsupported media type"), media_type, config)
-        end
+    if accepts_event_stream?(conn) do
+      # Event streams (subscriptions) are beyond the scope of the GraphQL over
+      # HTTP specification, so such requests bypass content negotiation and use
+      # the legacy response path.
+      {conn, result} = conn |> execute(config)
+      respond_legacy(conn, result, config)
+    else
+      case ContentNegotiation.negotiate(get_req_header(conn, "accept")) do
+        {:ok, media_type} ->
+          if supported_request_content_type?(conn) do
+            {conn, result} = conn |> execute(config)
+            respond(conn, result, media_type, config)
+          else
+            status = Response.status(:unsupported_media_type, media_type)
+            encode_spec(conn, status, error_result("Unsupported media type"), media_type, config)
+          end
 
-      :not_acceptable ->
-        conn
-        |> put_resp_header("accept", ContentNegotiation.supported_media_types())
-        |> encode_spec(406, error_result("Not Acceptable"), :json, config)
+        :not_acceptable ->
+          conn
+          |> put_resp_header("accept", ContentNegotiation.supported_media_types())
+          |> encode_spec(406, error_result("Not Acceptable"), :json, config)
+      end
     end
   end
 
@@ -467,6 +475,15 @@ defmodule Absinthe.Plug do
   end
 
   defp supported_request_content_type?(_conn), do: true
+
+  # A client requesting an event stream (`Accept: text/event-stream`) is asking
+  # for a subscription, which the GraphQL over HTTP specification leaves out of
+  # scope. Such requests fall back to the legacy response path.
+  defp accepts_event_stream?(conn) do
+    conn
+    |> get_req_header("accept")
+    |> Enum.any?(&String.contains?(String.downcase(&1), "text/event-stream"))
+  end
 
   defp encode_spec(conn, status, body, media_type, config) do
     conn
