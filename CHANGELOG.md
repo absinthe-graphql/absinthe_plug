@@ -6,6 +6,13 @@
 - Bug Fix: Set the `Allow` header on `405` responses.
 - Chore: Raise the minimum Elixir version to 1.17, Plug to 1.15, and Absinthe to 1.8.
 
+## [1.6.0](https://github.com/absinthe-graphql/absinthe_plug/compare/v1.5.10...v1.6.0) (2026-11-30)
+
+
+### Features
+
+* Support GraphQL over HTTP Spec ([#319](https://github.com/absinthe-graphql/absinthe_plug/issues/319)) ([4f1f1ae](https://github.com/absinthe-graphql/absinthe_plug/commit/4f1f1aec039bcbbbcf19ed211130f2a09f9fdb51))
+
 ## v1.5.10
 
 - Bug Fix: [Fix XSS vulnerability in GraphiQL js_escape function](https://github.com/absinthe-graphql/absinthe_plug/pull/312)
