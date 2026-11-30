@@ -6,6 +6,13 @@
 - Bug Fix: Set the `Allow` header on `405` responses.
 - Chore: Raise the minimum Elixir version to 1.17, Plug to 1.15, and Absinthe to 1.8.
 
+## [1.6.1](https://github.com/absinthe-graphql/absinthe_plug/compare/v1.6.0...v1.6.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* return 200 for validation and parse errors under application/json ([#324](https://github.com/absinthe-graphql/absinthe_plug/issues/324)) ([093dfc1](https://github.com/absinthe-graphql/absinthe_plug/commit/093dfc137852248e0d63bed372a8c842da345ade)), closes [#323](https://github.com/absinthe-graphql/absinthe_plug/issues/323)
+
 ## [1.6.0](https://github.com/absinthe-graphql/absinthe_plug/compare/v1.5.10...v1.6.0) (2026-11-30)
 
 
