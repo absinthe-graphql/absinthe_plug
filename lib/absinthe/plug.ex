@@ -485,6 +485,9 @@ defmodule Absinthe.Plug do
     |> Enum.any?(&String.contains?(String.downcase(&1), "text/event-stream"))
   end
 
+  # Safe: the body is JSON and the content type is one of the fixed media types
+  # returned by content negotiation, never a client-supplied value.
+  # sobelow_skip ["XSS.ContentType", "XSS.SendResp"]
   defp encode_spec(conn, status, body, media_type, config) do
     conn
     |> put_resp_content_type(ContentNegotiation.media_type_string(media_type))
@@ -777,6 +780,9 @@ defmodule Absinthe.Plug do
 
   @doc false
   @spec encode(Plug.Conn.t(), 200 | 400 | 405 | 500, map | list, map) :: Plug.Conn.t() | no_return
+  # Safe: the body is produced by the configured serializer (JSON by default) and
+  # the content type comes from plug configuration, not from the request.
+  # sobelow_skip ["XSS.ContentType", "XSS.SendResp"]
   def encode(conn, status, body, %{
         serializer: %{module: mod, opts: opts},
         content_type: content_type
