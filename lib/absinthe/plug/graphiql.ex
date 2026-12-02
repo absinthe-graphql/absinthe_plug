@@ -263,6 +263,7 @@ defmodule Absinthe.Plug.GraphiQL do
 
       {:input_error, _reason, msg} ->
         conn
+        |> put_resp_content_type("text/plain")
         |> send_resp(400, msg)
 
       :start_interface ->
@@ -289,6 +290,7 @@ defmodule Absinthe.Plug.GraphiQL do
 
       {:error, error, _} when is_binary(error) ->
         conn
+        |> put_resp_content_type("text/plain")
         |> send_resp(500, error)
     end
   end
@@ -387,6 +389,11 @@ defmodule Absinthe.Plug.GraphiQL do
   defp default_url(url), do: "'#{url}'"
 
   @spec rendered(String.t(), Plug.Conn.t()) :: Plug.Conn.t()
+  # Safe: the HTML comes from the compiled EEx templates, and every request-derived
+  # value interpolated into them (query, variables, result) goes through
+  # js_escape/1, which escapes quotes, newlines, and `</` so it cannot break out of
+  # the JavaScript string or the <script> element.
+  # sobelow_skip ["XSS.SendResp"]
   defp rendered(html, conn) do
     conn
     |> put_resp_content_type("text/html")
