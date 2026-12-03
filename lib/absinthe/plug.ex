@@ -152,8 +152,7 @@ defmodule Absinthe.Plug do
   ## More Information
 
   For more on configuring `Absinthe.Plug` and how GraphQL requests are made,
-  see [the guide](https://hexdocs.pm/absinthe/plug-phoenix.html) at
-  <http://absinthe-graphql.org>.
+  see [the Plug and Phoenix guide](https://hexdocs.pm/absinthe/plug-phoenix.html).
 
   """
 
