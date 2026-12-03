@@ -1,16 +1,16 @@
 # Absinthe.Plug
 
-[![Build Status](https://github.com/absinthe-graphql/absinthe_plug/workflows/CI/badge.svg)](https://github.com/absinthe-graphql/absinthe_plug/actions?query=workflow%3ACI)
+[![Build Status](https://github.com/absinthe-graphql/absinthe_plug/actions/workflows/ci.yml/badge.svg)](https://github.com/absinthe-graphql/absinthe_plug/actions/workflows/ci.yml)
 [![Version](https://img.shields.io/hexpm/v/absinthe_plug.svg)](https://hex.pm/packages/absinthe_plug)
 [![Hex Docs](https://img.shields.io/badge/hex-docs-lightgreen.svg)](https://hexdocs.pm/absinthe_plug/)
 [![Download](https://img.shields.io/hexpm/dt/absinthe_plug.svg)](https://hex.pm/packages/absinthe_plug)
 [![License](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
-[![Last Updated](https://img.shields.io/github/last-commit/absinthe-graphql/absinthe_plug.svg)](https://github.com/absinthe-graphql/absinthe_plug/commits/master)
+[![Last Updated](https://img.shields.io/github/last-commit/absinthe-graphql/absinthe_plug.svg)](https://github.com/absinthe-graphql/absinthe_plug/commits/main)
 
 [Plug](https://hex.pm/packages/plug) support for [Absinthe](https://hex.pm/packages/absinthe),
 the GraphQL toolkit for Elixir.
 
-Please see the website at [http://absinthe-graphql.org](http://absinthe-graphql.org).
+Please see the documentation at [https://hexdocs.pm/absinthe_plug](https://hexdocs.pm/absinthe_plug).
 
 ## Installation
 
@@ -18,11 +18,11 @@ Install from [Hex.pm](https://hex.pm/packages/absinthe_plug):
 
 ```elixir
 def deps do
-  [{:absinthe_plug, "~> 1.5"}]
+  [{:absinthe_plug, "~> 1.6"}]
 end
 ```
 
-Note: Absinthe.Plug requires Elixir 1.10 or higher.
+Note: Absinthe.Plug requires Elixir 1.17 or higher.
 
 `Absinthe.Plug` also requires a JSON codec. `Jason` and `Poison` work out of the box.
 
@@ -30,7 +30,7 @@ Note: Absinthe.Plug requires Elixir 1.10 or higher.
 def deps do
   [
     ...,
-    {:absinthe_plug, "~> 1.5"},
+    {:absinthe_plug, "~> 1.6"},
     {:jason, "~> 1.0"}
   ]
 end
@@ -47,8 +47,8 @@ You may want to look for the specific upgrade guide in the [Absinthe documentati
 See "Usage," below, for basic usage information and links to specific resources.
 
 - [Absinthe.Plug hexdocs](https://hexdocs.pm/absinthe_plug).
-- For the tutorial, guides, and general information about Absinthe-related
-  projects, see [http://absinthe-graphql.org](http://absinthe-graphql.org).
+- For the Absinthe tutorial, see [Getting Started](https://hexdocs.pm/absinthe/start.html).
+- For guides, see the [Absinthe Overview](https://hexdocs.pm/absinthe/overview.html).
 
 ## Related Projects
 
@@ -127,9 +127,10 @@ See the API documentation for `Absinthe.Plug.GraphiQL` for more information.
 ## Community
 
 The project is under constant improvement by a growing list of
-contributors, and your feedback is important. Please join us in Slack
-(`#absinthe-graphql` under the Elixir Slack account) or the Elixir Forum
-(tagged `absinthe`).
+contributors, and your feedback is important. Please join us in the
+`#absinthe-graphql` channel on the [Elixir Slack](https://elixir-slack.community)
+or the [Elixir Discord](https://discord.gg/elixir), or on the
+[Elixir Forum](https://elixirforum.com/tag/absinthe) (tagged `absinthe`).
 
 Please remember that all interactions in our official spaces follow
 our [Code of Conduct](https://github.com/absinthe-graphql/.github/blob/main/CODE_OF_CONDUCT.md).
