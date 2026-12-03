@@ -812,4 +812,42 @@ defmodule Absinthe.PlugTest do
   defp basic_opts(context) do
     Map.put(context, :opts, Absinthe.Plug.init(schema: TestSchema))
   end
+
+  defmodule MockJSONCodecV1 do
+    # Only implements encode!/1, like Elixir 1.18's JSON module
+    def encode!(value), do: Jason.encode!(value)
+    def decode(string), do: {:ok, Jason.decode!(string)}
+  end
+
+  defmodule MockJSONCodecV2 do
+    # Only implements encode!/2
+    def encode!(value, opts), do: Jason.encode!(value, opts)
+    def decode(string), do: {:ok, Jason.decode!(string)}
+  end
+
+  describe "json_codec option (#299)" do
+    test "calls encode!/1 when json_codec opts is empty" do
+      opts = Absinthe.Plug.init(schema: TestSchema, json_codec: MockJSONCodecV1)
+
+      assert %{status: 200, resp_body: resp_body} =
+               conn(:post, "/", Jason.encode!(%{query: @query}))
+               |> put_req_header("content-type", "application/json")
+               |> plug_parser
+               |> Absinthe.Plug.call(opts)
+
+      assert resp_body == @foo_result
+    end
+
+    test "calls encode!/2 when json_codec opts is non-empty" do
+      opts = Absinthe.Plug.init(schema: TestSchema, json_codec: {MockJSONCodecV2, [pretty: true]})
+
+      assert %{status: 200, resp_body: resp_body} =
+               conn(:post, "/", Jason.encode!(%{query: @query}))
+               |> put_req_header("content-type", "application/json")
+               |> plug_parser
+               |> Absinthe.Plug.call(opts)
+
+      assert resp_body == @foo_result
+    end
+  end
 end
