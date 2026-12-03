@@ -183,6 +183,32 @@ defmodule Absinthe.Plug.GraphqlOverHttpTest do
 
       assert conn.status == 200
     end
+
+    test "a batched request is 422 when batching is disabled" do
+      body = Jason.encode!([%{query: @valid_query}, %{query: @valid_query}])
+
+      conn =
+        conn(:post, "/", body)
+        |> put_req_header("content-type", @json)
+        |> put_req_header("accept", @graphql_response_json)
+        |> plug_parser()
+        |> Absinthe.Plug.call(opts(batching: false))
+
+      assert conn.status == 422
+    end
+
+    test "a batched request is 422 when it exceeds max_batch_size" do
+      body = Jason.encode!([%{query: @valid_query}, %{query: @valid_query}])
+
+      conn =
+        conn(:post, "/", body)
+        |> put_req_header("content-type", @json)
+        |> put_req_header("accept", @graphql_response_json)
+        |> plug_parser()
+        |> Absinthe.Plug.call(opts(batching: true, max_batch_size: 1))
+
+      assert conn.status == 422
+    end
   end
 
   describe "with graphql_over_http disabled (legacy default)" do

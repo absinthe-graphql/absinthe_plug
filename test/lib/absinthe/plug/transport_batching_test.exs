@@ -456,6 +456,85 @@ defmodule Absinthe.Plug.TransportBatchingTest do
     assert resp_body =~ "Expecting a list"
   end
 
+  describe "batching option" do
+    test "batching: false rejects a batched request without executing it" do
+      opts = Absinthe.Plug.init(schema: TestSchema, batching: false)
+
+      assert %{status: 400, resp_body: resp_body} =
+               conn(:post, "/", @apollo_query)
+               |> put_req_header("content-type", "application/json")
+               |> plug_parser
+               |> absinthe_plug(opts)
+
+      assert %{"errors" => [%{"message" => message}]} = resp_body
+      assert message =~ "Batched requests are not supported"
+      refute_received {:before_send, _}
+    end
+
+    test "batching: false still accepts a single operation" do
+      opts = Absinthe.Plug.init(schema: TestSchema, batching: false)
+
+      assert %{status: 200, resp_body: %{"data" => %{"item" => %{"name" => "Foo"}}}} =
+               conn(:post, "/", Jason.encode!(%{query: "{ item(id: \"foo\") { name } }"}))
+               |> put_req_header("content-type", "application/json")
+               |> plug_parser
+               |> absinthe_plug(opts)
+    end
+
+    test "batching: false can be set per request with put_options/2" do
+      opts = Absinthe.Plug.init(schema: TestSchema, batching: true, max_batch_size: :infinity)
+
+      assert %{status: 400} =
+               conn(:post, "/", @apollo_query)
+               |> put_req_header("content-type", "application/json")
+               |> plug_parser
+               |> Absinthe.Plug.put_options(batching: false)
+               |> absinthe_plug(opts)
+    end
+
+    test "raises on a non-boolean value" do
+      assert_raise ArgumentError, ~r/`:batching` to be a boolean/, fn ->
+        Absinthe.Plug.init(schema: TestSchema, batching: "no")
+      end
+    end
+  end
+
+  describe "max_batch_size option" do
+    test "rejects a batch larger than the maximum without executing it" do
+      opts = Absinthe.Plug.init(schema: TestSchema, batching: true, max_batch_size: 1)
+
+      assert %{status: 400, resp_body: resp_body} =
+               conn(:post, "/", @apollo_query)
+               |> put_req_header("content-type", "application/json")
+               |> plug_parser
+               |> absinthe_plug(opts)
+
+      assert %{"errors" => [%{"message" => message}]} = resp_body
+      assert message =~ "contains 2 operations, more than the maximum of 1"
+      refute_received {:before_send, _}
+    end
+
+    test "accepts a batch at the maximum" do
+      opts = Absinthe.Plug.init(schema: TestSchema, batching: true, max_batch_size: 2)
+
+      assert %{status: 200, resp_body: resp_body} =
+               conn(:post, "/", @apollo_query)
+               |> put_req_header("content-type", "application/json")
+               |> plug_parser
+               |> absinthe_plug(opts)
+
+      assert @apollo_foo_result == resp_body
+    end
+
+    test "raises on a value that is not a positive integer or :infinity" do
+      for value <- [0, -1, 1.5, "10", nil] do
+        assert_raise ArgumentError, ~r/`:max_batch_size` to be a positive integer/, fn ->
+          Absinthe.Plug.init(schema: TestSchema, batching: true, max_batch_size: value)
+        end
+      end
+    end
+  end
+
   def test_before_send(conn, val) do
     # just for easy testing
     send(self(), {:before_send, val})

@@ -54,8 +54,10 @@ defmodule Absinthe.Plug.Request do
       end)
 
     with {:ok, conn, body, params} <- extract_body_and_params(conn, config),
-         true <- valid_request?(params) do
-      {:ok, conn, build_request(body, params, config, batch?: is_batch?(params))}
+         true <- valid_request?(params),
+         batch? = is_batch?(params),
+         :ok <- check_batch(batch?, params, config) do
+      {:ok, conn, build_request(body, params, config, batch?: batch?)}
     end
   end
 
@@ -65,6 +67,29 @@ defmodule Absinthe.Plug.Request do
 
   defp is_batch?(params) do
     Map.has_key?(params, "_json") && is_list(params["_json"])
+  end
+
+  # Rejects batched requests when batching is disabled or the batch is larger
+  # than `:max_batch_size`, before any operation is parsed or executed.
+  defp check_batch(false, _params, _config), do: :ok
+
+  defp check_batch(true, %{"_json" => operations}, config) do
+    batching = Map.get(config, :batching, true)
+    max_batch_size = Map.get(config, :max_batch_size, :infinity)
+    size = length(operations)
+
+    cond do
+      not batching ->
+        {:input_error, :not_well_formed,
+         "Batched requests are not supported. Send one operation per request."}
+
+      max_batch_size != :infinity and size > max_batch_size ->
+        {:input_error, :not_well_formed,
+         "Batched request contains #{size} operations, more than the maximum of #{max_batch_size}."}
+
+      true ->
+        :ok
+    end
   end
 
   defp valid_request?(%{"_json" => json}) when is_list(json) do
