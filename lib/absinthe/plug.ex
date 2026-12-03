@@ -788,12 +788,15 @@ defmodule Absinthe.Plug do
       }) do
     conn
     |> put_resp_content_type(content_type)
-    |> send_resp(status, mod.encode!(body, opts))
+    |> send_resp(status, encode_json_body(mod, opts, body))
   end
+
+  defp encode_json_body(mod, [], body), do: mod.encode!(body)
+  defp encode_json_body(mod, opts, body), do: mod.encode!(body, opts)
 
   @doc false
   def encode_json!(value, %{json_codec: json_codec}) do
-    json_codec.module.encode!(value, json_codec.opts)
+    encode_json_body(json_codec.module, json_codec.opts, value)
   end
 
   @doc false
