@@ -138,9 +138,41 @@ defmodule Absinthe.Plug do
   > non-JSON `:serializer` with `graphql_over_http: true`.
 
   Subscriptions are out of scope of the specification and are unaffected by this
-  option. Transport batching is likewise outside the specification: a batched
-  request always responds with `200`, carrying any per-operation errors in the
-  response body.
+  option. Transport batching is likewise outside the specification: an accepted
+  batched request always responds with `200`, carrying any per-operation errors
+  in the response body. See "Transport Batching" below for rejecting batches.
+
+  ## Transport Batching
+
+  Transport batching lets a client send several operations in one HTTP request
+  as a JSON array, for example
+  `[{"query": "..."}, {"query": "..."}]`. It is not part of the
+  [GraphQL over HTTP specification](https://http-spec.graphql.org/), and every
+  operation in a batch is executed, so an unbounded batch lets a single request
+  do an arbitrary amount of work.
+
+  Two options control it:
+
+  - `:batching` -- whether batched requests are accepted at all. When `false`,
+    a batched request is rejected with a `400` (or `422` with
+    `graphql_over_http: true`) without executing any operation.
+  - `:max_batch_size` -- the maximum number of operations a batched request
+    may contain. Larger batches are rejected the same way.
+
+  For example, to accept batches of up to 10 operations:
+
+      plug Absinthe.Plug,
+        schema: MyAppWeb.Schema,
+        batching: true,
+        max_batch_size: 10
+
+  > #### Changing defaults {: .warning}
+  >
+  > `:batching` currently defaults to `true` and `:max_batch_size` to
+  > `:infinity`. In a future release they will default to `false` and `10`.
+  > Until then, a warning is printed when `:batching` is left unset, or when
+  > batching is enabled and `:max_batch_size` is left unset. Set them
+  > explicitly to keep your current behaviour and silence the warning.
 
   ## Included GraphQL Types
 
@@ -180,6 +212,8 @@ defmodule Absinthe.Plug do
     :max_complexity,
     :token_limit,
     :transport_batch_payload_key,
+    :batching,
+    :max_batch_size,
     :standard_sse,
     :graphql_over_http
   ]
@@ -208,6 +242,8 @@ defmodule Absinthe.Plug do
   - `:max_complexity` -- (Optional) Set the maximum allowed complexity of the GraphQL query. If a document’s calculated complexity exceeds the maximum, resolution will be skipped and an error will be returned in the result detailing the calculated and maximum complexities.
   - `:token_limit` -- (Optional) Set a limit on the number of allowed parseable tokens in the GraphQL query. Queries with exceedingly high token counts can be expensive to parse. If a query's token count exceeds the set limit, an error will be returned during Absinthe parsing (default: `:infinity`).
   - `:transport_batch_payload_key` -- (Optional) Set whether or not to nest Transport Batch request results in a `payload` key. Older clients expected this key to be present, but newer clients have dropped this pattern. (default: `true`)
+  - `:batching` -- (Optional) Set whether to accept Transport Batch requests (a JSON array of operations). When `false`, batched requests are rejected without executing any operation. See "Transport Batching" above. (default: `true`; will change to `false` in a future release, and a warning is printed when unset)
+  - `:max_batch_size` -- (Optional) The maximum number of operations allowed in a Transport Batch request, as a positive integer or `:infinity`. Larger batches are rejected without executing any operation. (default: `:infinity`; will change to `10` in a future release, and a warning is printed when unset while batching is enabled)
   - `:standard_sse` -- (Optional) Set whether or not to adopt SSE standard. Older clients don't support this key. (default: `false`)
   - `:graphql_over_http` -- (Optional) Set whether to follow the [GraphQL over HTTP specification](https://http-spec.graphql.org/) for content negotiation and response status codes. When `false`, responses use the legacy behaviour (always `200`/`application/json` for processed requests). (default: `false`)
 
@@ -232,6 +268,8 @@ defmodule Absinthe.Plug do
           log_level: Logger.level(),
           pubsub: module | nil,
           transport_batch_payload_key: boolean,
+          batching: boolean,
+          max_batch_size: pos_integer | :infinity,
           standard_sse: boolean,
           graphql_over_http: boolean
         ]
@@ -280,6 +318,8 @@ defmodule Absinthe.Plug do
     before_send = Keyword.get(opts, :before_send)
 
     transport_batch_payload_key = Keyword.get(opts, :transport_batch_payload_key, true)
+    batching = get_batching(opts)
+    max_batch_size = get_max_batch_size(opts, batching)
     standard_sse = Keyword.get(opts, :standard_sse, false)
     graphql_over_http = Keyword.get(opts, :graphql_over_http, false)
 
@@ -298,6 +338,8 @@ defmodule Absinthe.Plug do
       pubsub: pubsub,
       before_send: before_send,
       transport_batch_payload_key: transport_batch_payload_key,
+      batching: batching,
+      max_batch_size: max_batch_size,
       standard_sse: standard_sse,
       graphql_over_http: graphql_over_http
     }
@@ -319,6 +361,60 @@ defmodule Absinthe.Plug do
 
     Absinthe.Schema in Keyword.get(schema.__info__(:attributes), :behaviour, []) ||
       raise ArgumentError, "#{inspect(schema)} is not a valid `Absinthe.Schema`"
+  end
+
+  defp get_batching(opts) do
+    case Keyword.fetch(opts, :batching) do
+      {:ok, batching} when is_boolean(batching) ->
+        batching
+
+      {:ok, other} ->
+        raise ArgumentError, "expected `:batching` to be a boolean, got: #{inspect(other)}"
+
+      :error ->
+        warn_default_change(:batching, """
+        the default for `:batching` will change from `true` to `false` in a future \
+        release of Absinthe.Plug. Set `batching: true` to keep accepting batched \
+        requests, or `batching: false` to reject them.\
+        """)
+
+        true
+    end
+  end
+
+  defp get_max_batch_size(opts, batching) do
+    case Keyword.fetch(opts, :max_batch_size) do
+      {:ok, max} when (is_integer(max) and max > 0) or max == :infinity ->
+        max
+
+      {:ok, other} ->
+        raise ArgumentError,
+              "expected `:max_batch_size` to be a positive integer or `:infinity`, " <>
+                "got: #{inspect(other)}"
+
+      :error ->
+        if batching do
+          warn_default_change(:max_batch_size, """
+          the default for `:max_batch_size` will change from `:infinity` to `10` in a \
+          future release of Absinthe.Plug. Set `:max_batch_size` to limit the number \
+          of operations in a batched request, or `max_batch_size: :infinity` to keep \
+          the current behaviour.\
+          """)
+        end
+
+        :infinity
+    end
+  end
+
+  # Plug options are usually initialized once per route, so only warn once per VM
+  # to avoid repeating the same message for every route that uses the plug.
+  defp warn_default_change(option, message) do
+    key = {__MODULE__, :warned_default_change, option}
+
+    unless :persistent_term.get(key, false) do
+      :persistent_term.put(key, true)
+      IO.warn(message, [])
+    end
   end
 
   @doc false
