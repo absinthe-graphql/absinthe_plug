@@ -6,6 +6,18 @@
 - Bug Fix: Set the `Allow` header on `405` responses.
 - Chore: Raise the minimum Elixir version to 1.17, Plug to 1.15, and Absinthe to 1.8.
 
+## [1.7.0](https://github.com/absinthe-graphql/absinthe_plug/compare/v1.6.1...v1.7.0) (2026-12-11)
+
+
+### Features
+
+* add :batching and :max_batch_size options ([#333](https://github.com/absinthe-graphql/absinthe_plug/issues/333)) ([875f590](https://github.com/absinthe-graphql/absinthe_plug/commit/875f590147929434f65f7d3115b55ba2b309b01f))
+
+
+### Bug Fixes
+
+* send GraphiQL error responses as text/plain and run Sobelow in CI ([#327](https://github.com/absinthe-graphql/absinthe_plug/issues/327)) ([33bc7f6](https://github.com/absinthe-graphql/absinthe_plug/commit/33bc7f614f86406dc7bbb708c6442dcbe0776958))
+
 ## [1.6.1](https://github.com/absinthe-graphql/absinthe_plug/compare/v1.6.0...v1.6.1) (2026-11-30)
 
 
